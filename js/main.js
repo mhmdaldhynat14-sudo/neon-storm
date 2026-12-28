@@ -247,22 +247,30 @@ G.onEnemyKilled = (e, info) => {
 };
 
 // ---------- waves ----------
-// ===== الجزر: 20 جزيرة × 5 مراحل (100 مرحلة) مع قصة لكل جزيرة =====
-const ISL = 20, LPI = 5, TOTAL = ISL * LPI, LEVELS = TOTAL;
+// ===== الجزر: 20 جزيرة × 10 مراحل (200 مرحلة) مع قصة لكل جزيرة وزعيمين بكل جزيرة (5 و 10) =====
+const ISL = 20, LPI = 10, TOTAL = ISL * LPI, LEVELS = TOTAL;
 const glOf = (i, l) => (i - 1) * LPI + l, islOf = gl => Math.ceil(gl / LPI), lvOf = gl => ((gl - 1) % LPI) + 1;
-const isBossLvl = gl => lvOf(gl) === LPI;
+const isMidBoss = gl => lvOf(gl) === LPI / 2;
+const isBossLvl = gl => lvOf(gl) === LPI / 2 || lvOf(gl) === LPI;
 const bossIdx = gl => islOf(gl);
+// زعيم المرحلة 5 = حارس الزعيم (نفس زعيم الجزيرة بأقل قوة)، زعيم المرحلة 10 = الزعيم الكامل
+function lvlBossDef(gl) { const B = bossFor(bossIdx(gl)); return isMidBoss(gl) ? { ...B, name: `حارس ${B.name}`, hp: B.hp * 0.5, dmg: B.dmg * 0.8, size: B.size * 0.92, wide: B.wide * 0.94 } : B; }
 const nWaves = gl => (islOf(gl) <= 2 ? 3 : 4) + (isBossLvl(gl) ? 1 : 0);
-const ewBase = gl => 1 + Math.round((gl - 1) * 0.5);
+const ewBase = gl => 1 + Math.round((gl - 1) * 0.25);
 const PKEY = 'ns_islands_v1';
+const oldToNewGl = k => (Math.ceil(k / 5) - 1) * LPI + ((k - 1) % 5) + 1; // من نظام 5 مراحل/جزيرة إلى 10 مراحل/جزيرة
 function loadProg() {
   let p = LS.get(PKEY, null);
+  if (p && Array.isArray(p.b) && p.v !== 2) { // ترقية التقدم المحفوظ من النظام القديم
+    p = { b: [...new Set(p.b.map(Number).filter(k => k >= 1 && k <= 100).map(oldToNewGl))].sort((a, b) => a - b), won: false, v: 2, migrated: true };
+    LS.set(PKEY, p);
+  }
   if (!p || !Array.isArray(p.b)) { // نقل التقدم القديم (10 مراحل) إلى الجزيرة الأولى
     const old = new Set((LS.get('ns_beaten', []) || []).map(Number)); const u = Math.max(1, LS.get('ns_unlocked', 1) | 0, (LS.get('ns_best_level', 0) | 0) + 1);
     for (let k = 1; k < Math.min(11, u); k++) old.add(k); if (LS.get('ns_won', false)) old.add(10);
-    p = { b: [...old].filter(k => k >= 1 && k <= 10).sort((a, b) => a - b), won: false, migrated: true }; LS.set(PKEY, p);
+    p = { b: [...old].filter(k => k >= 1 && k <= 10).map(oldToNewGl), won: false, migrated: true };
   }
-  p.b = p.b.map(Number).filter(k => k >= 1 && k <= TOTAL); return p;
+  p.v = 2; p.b = p.b.map(Number).filter(k => k >= 1 && k <= TOTAL); return p;
 }
 const PROG = loadProg();
 const beatenLvl = gl => PROG.b.includes(gl);
@@ -279,7 +287,7 @@ function diff() {
   if (G.endless) {
     return { hp: 1 + (w - 1) * 0.16, dmg: 1 + (w - 1) * 0.09, speed: 1 + Math.min(0.45, (w - 1) * 0.03) };
   }
-  return { hp: (1 + (w - 1) * 0.09) * (1 + (gl - 1) * 0.012), dmg: (1 + (w - 1) * 0.06) * (1 + (gl - 1) * 0.007), speed: 1 + Math.min(0.32, (w - 1) * 0.02) };
+  return { hp: (1 + (w - 1) * 0.09) * (1 + (gl - 1) * 0.006), dmg: (1 + (w - 1) * 0.06) * (1 + (gl - 1) * 0.0035), speed: 1 + Math.min(0.32, (w - 1) * 0.02) };
 }
 let spawnQueue = [], spawnT = 0, intermission = 0, maxAlive = 6;
 function startWave(k) {
@@ -327,7 +335,7 @@ function startWave(k) {
   if (boss) for (let i = 0; i < 3; i++) { const j = spawnQueue.findIndex((x, idx) => idx > 0 || (idx === 0 && x !== 'boss')); if (j >= 0 && spawnQueue.length > (boss ? 1 : 0)) spawnQueue.splice(j, 1); }
   maxAlive = Math.min(5 + n, 15); spawnT = 1.2;
 
-  announce(k === 1 ? `${TH.emoji} ${TH.name} · المرحلة ${lv}` : `المرحلة ${lv} · الموجة ${k}/${G.nW}`, boss ? `⚠ الزعيم قادم: ${bossFor(bossIdx(gl)).name} 👑` : n === 6 ? 'احذر: المدرّع! درعه من الأمام، اضربه بالرأس أو من الجنب' : k === 1 ? (lv === 1 && TH.storyShort ? `📖 ${TH.storyShort}` : `الموجة 1/${G.nW} · ${spawnQueue.length} أعداء${isBossLvl(gl) ? ' · وآخرها زعيم 👑' : ''}`) : `${spawnQueue.length} أعداء`); sound.play(boss ? 'boss' : 'wave');
+  announce(k === 1 ? `${TH.emoji} ${TH.name} · المرحلة ${lv}` : `المرحلة ${lv} · الموجة ${k}/${G.nW}`, boss ? `⚠ ${isMidBoss(gl) ? 'حارس الزعيم' : 'الزعيم'} قادم: ${lvlBossDef(gl).name} 👑` : n === 6 ? 'احذر: المدرّع! درعه من الأمام، اضربه بالرأس أو من الجنب' : k === 1 ? (lv === 1 && TH.storyShort ? `📖 ${TH.storyShort}` : `الموجة 1/${G.nW} · ${spawnQueue.length} أعداء${isBossLvl(gl) ? (isMidBoss(gl) ? ' · وآخرها حارس الزعيم 🛡' : ' · وآخرها زعيم الجزيرة 👑') : ''}`) : `${spawnQueue.length} أعداء`); sound.play(boss ? 'boss' : 'wave');
   if (k === 1 && lv === 1 && TH.story) showStoryToast(islOf(gl), TH);
   G.waveTotal = spawnQueue.length; G.waveKilled0 = G.kills;
   WEAPONS.forEach((w, lw) => { if (w.unlockWave && !w.price && w.unlockWave <= n && P.weapons[lw] && !P.weapons[lw].owned) { P.weapons[lw].owned = true; setTimeout(() => { feed(`سلاح جديد: ${w.name}!`, true); sound.play('pickup'); }, 1800); } });
@@ -343,11 +351,11 @@ function updateWaves(dt) {
   if (spawnQueue.length && spawnT <= 0 && enemies.alive() < maxAlive) {
     const type = spawnQueue.shift(); const df = diff(); const pos = pickSpawn();
     const bIdx = G.endless ? endlessBossIdx(G.wave || 3) : bossIdx(G.gl || 1);
-    const BS = type === 'boss' ? bossFor(bIdx) : null;
+    const BS = type === 'boss' ? (G.endless ? bossFor(bIdx) : lvlBossDef(G.gl || 1)) : null;
     const islNum = G.endless ? ((Math.floor((G.wave - 1) / 5) % ISL) + 1) : islOf(G.gl || 1);
     const skinIsl = (G.theme && G.theme.skin) ? G.theme.skin : islNum;
     enemies.spawn(type, pos, { boss: BS, hpMul: df.hp * (BS ? BS.hp : 1), dmgMul: df.dmg * (BS ? BS.dmg : 1), speedMul: BS ? 1 : df.speed, level: G.wave, isl: skinIsl, aware: G.wave > 1 && Math.random() < 0.5 });
-    if (BS) { setBossBar(BS); H.boss.classList.remove('hidden'); announce(`${BS.name}!`, bIdx === 1 ? 'اقفز فوق الموجة الأرضية 🦘' : `زعيم ${(G.theme || THEMES[0]).name} · أقوى من اللي قبله 💪`); }
+    if (BS) { setBossBar(BS); H.boss.classList.remove('hidden'); announce(`${BS.name}!`, !G.endless && isMidBoss(G.gl || 1) ? '🛡 حارس الزعيم · أضعف من الزعيم الكامل، لكن لا تستهن به!' : bIdx === 1 ? 'اقفز فوق الموجة الأرضية 🦘' : `زعيم ${(G.theme || THEMES[0]).name} · أقوى من اللي قبله 💪`); }
     spawnT = Math.max(0.32, 1.2 - G.wave * 0.055) * (0.7 + Math.random() * 0.6);
   }
   if (!spawnQueue.length && enemies.alive() === 0) {
@@ -365,7 +373,7 @@ function updateWaves(dt) {
       return;
     }
     const lvlDone = (G.waveIn || 1) >= (G.nW || 1), gl = G.gl || 1;
-    if (lvlDone) { G.addScore((gl >= TOTAL ? 5000 : 1500) * Math.ceil(gl / 5) + 400 * G.wave, false); sound.play('waveClear'); levelDone(gl); return; }
+    if (lvlDone) { G.addScore((gl >= TOTAL ? 5000 : 1500) * Math.ceil(gl / LPI) + 400 * G.wave, false); sound.play('waveClear'); levelDone(gl); return; }
     const bonus = G.addScore(400 * G.wave, false);
     announce('اكتملت الموجة!', `مكافأة +${bonus}`);
     sound.play('waveClear');
@@ -388,6 +396,23 @@ function applySkill(w, hitE, W) {
   if (w.skill === 'burn') { for (const e of hitE.keys()) if (e.alive) e.burnT = 3; return; }
   if (w.skill === 'leech') { let tot = 0; for (const rec of hitE.values()) tot += rec.dmg; if (tot > 0) P.hp = Math.min(P.maxHp, P.hp + tot * 0.04); return; }
   if (w.skill === 'refund') { for (const e of hitE.keys()) if (!e.alive) W.mag = Math.min(magSize(W), W.mag + 6); return; }
+  if (w.skill === 'vortex') {
+    for (const [e, rec] of hitE) {
+      const c0 = rec.pos;
+      let pulled = 0;
+      for (const c of enemies.list) {
+        if (!c.alive || hitE.has(c)) continue;
+        const d = Math.hypot(c.pos.x - c0.x, c.pos.z - c0.z);
+        if (d > 9 || d < 0.5) continue;
+        const f = (1 - d / 9) * (c.type === 'boss' ? 2 : 8);
+        c.vel.x += (c0.x - c.pos.x) / d * f; c.vel.z += (c0.z - c.pos.z) / d * f;
+        if (c.type !== 'boss') { c.vel.y += f * 0.35; const vd = w.dmg * 0.25; enemies.damage(c, vd, { head: false, weapon: w.id }); dmgNumber(new THREE.Vector3(c.pos.x, c.pos.y + 1.5, c.pos.z), vd, false); }
+        pulled++;
+      }
+      if (pulled) { fx.burst(c0, [0, 1, 0], '#b478ff', 14, 7, 0.2, 0.5); fx.light(c0.x, c0.y + 0.6, c0.z, '#8a3dff', 8, 0.2, 10); sound.play('shieldHit'); if (pulled >= 3) feed(`دوّامة جاذبية ×${pulled}`, true); }
+    }
+    return;
+  }
   if (w.skill === 'chain') {
     for (const [e, rec] of [...hitE]) {
       let best = null, bd = 7;
@@ -752,7 +777,7 @@ function renderIslands() {
     b.addEventListener('click', e => { e.preventDefault(); sound.init(); sound.play('ui'); if (!open) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); $('islmsg').textContent = `🔒 لازم تخلّص المرحلة ${LPI} من ${THEMES[i - 2].name} أول`; return; } openLevels(i); });
     box.appendChild(b);
   }
-  $('islcount').textContent = `${nd}/${ISL}`; $('islmsg').textContent = '20 جزيرة × 5 مراحل (100 مرحلة) · زعيم 👑 بنهاية كل جزيرة · لكل جزيرة قصتها الخاصة 📖';
+  $('islcount').textContent = `${nd}/${ISL}`; $('islmsg').textContent = '20 جزيرة × 10 مراحل (200 مرحلة) · زعيمان بكل جزيرة: حارس بالمرحلة 5 🛡 وزعيم بالمرحلة 10 👑 · لكل جزيرة قصتها الخاصة 📖';
 }
 function openIslands() { G.mode = 'menu'; hideStoryToast(); renderIslands(); show('islands'); H.hud.classList.add('hidden'); input.unlock(); }
 function renderLevels() {
@@ -766,14 +791,14 @@ function renderLevels() {
     const txEl = $('islStoryText'); if (txEl) txEl.textContent = th.story || '';
   }
   for (let l = 1; l <= LPI; l++) {
-    const gl = glOf(I, l), open = lvlOpen(gl), done = beatenLvl(gl), boss = isBossLvl(gl); if (done) n++;
+    const gl = glOf(I, l), open = lvlOpen(gl), done = beatenLvl(gl), boss = isBossLvl(gl), mid = isMidBoss(gl); if (done) n++;
     const b = document.createElement('button'); b.className = 'lvl' + (open ? '' : ' locked') + (done ? ' done' : '') + (boss ? ' bosslvl' : ''); b.dataset.l = l; b.dataset.gl = gl;
-    b.innerHTML = `<i>${open ? (done ? '✅' : (boss ? '👑' : '▶')) : '🔒'}</i><b>${l}</b><span>${boss ? '👑 ' + bossFor(bossIdx(gl)).name : (open ? `${nWaves(gl)} موجات` : 'مقفلة')}</span>${done ? '<em>⭐</em>' : ''}`;
+    b.innerHTML = `<i>${open ? (done ? '✅' : (boss ? (mid ? '🛡' : '👑') : '▶')) : '🔒'}</i><b>${l}</b><span>${boss ? (mid ? '🛡 ' : '👑 ') + lvlBossDef(gl).name : (open ? `${nWaves(gl)} موجات` : 'مقفلة')}</span>${done ? '<em>⭐</em>' : ''}`;
     b.style.setProperty('--bc', boss ? bossFor(bossIdx(gl)).color : th.ui);
     b.addEventListener('click', e => { e.preventDefault(); sound.init(); if (!open) { sound.play('ui'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); $('lvlmsg').textContent = `🔒 لازم تخلّص المرحلة ${l - 1} أول`; return; } sound.play('ui'); tryFullscreen(); startGame(gl); });
     box.appendChild(b);
   }
-  $('lvlcount').textContent = `${n}/${LPI}`; $('lvlmsg').textContent = 'المراحل 1–4 بلا زعيم · المرحلة 5 آخرها زعيم الجزيرة 👑 · خلّص المرحلة عشان تفتح اللي بعدها';
+  $('lvlcount').textContent = `${n}/${LPI}`; $('lvlmsg').textContent = 'المرحلة 5 آخرها حارس الزعيم 🛡 · المرحلة 10 آخرها زعيم الجزيرة الكامل 👑 · خلّص المرحلة عشان تفتح اللي بعدها';
 }
 function openLevels(i) { if (i >= 1 && i <= ISL) G.selIsl = i; if (!G.selIsl) G.selIsl = islOf(G.gl || 1); G.mode = 'menu'; renderLevels(); show('levels'); H.hud.classList.add('hidden'); input.unlock(); }
 function applyTheme(th) {
@@ -826,7 +851,7 @@ function levelDone(gl) {
   hideStoryToast(); announce(last ? '🏆 فزت!' : title, last ? 'أنهيت الـ 20 جزيرة وملحمة عاصفة النيون بالكامل! 🎉' : newIsl ? `فتحت الجزيرة ${I + 1} 🏝 ${nth.emoji} ${nth.name}` : `انفتحت المرحلة ${lv + 1} 🔓`);
   const best = LS.get('ns_best', 0), rec = G.score > best; if (rec) LS.set('ns_best', G.score);
   const bestW = Math.max(LS.get('ns_best_wave', 0), G.wave); LS.set('ns_best_wave', bestW);
-  const lc = 150 + 10 * gl + (boss ? 100 : 0); Shop.add(lc);
+  const lc = 150 + 5 * gl + (boss ? 100 : 0); Shop.add(lc);
   Daily.onGameFinish(); updateDailyDot();
   submitLeaderboard({ bestScore: Math.max(best, G.score), bestWave: bestW });
   setTimeout(() => {
@@ -834,8 +859,8 @@ function levelDone(gl) {
     $('oCoins').textContent = `💰 +${lc} من المرحلة · الرصيد ${Shop.coins.toLocaleString('en-US')}`; $('oShop').classList.remove('hidden');
     $('oMenu').textContent = '🗺 المراحل';
     G.mode = 'over'; G.overKind = last ? 'win' : 'next'; $('oTitle').textContent = last ? '🏆 فزت! خلصت كل الجزر' : title; $('oTitle').className = 'win';
-    const parts = []; if (boss) parts.push(`هزمت ${bossFor(bossIdx(gl)).name} 👑`);
-    if (last) parts.push('أنهيت الـ 100 مرحلة في الـ 20 جزيرة 🏆'); else if (newIsl) parts.push(`فتحت جزيرة جديدة 🏝 ${nth.emoji} ${nth.name}`); else parts.push(`انفتحت المرحلة ${lv + 1} 🔓`);
+    const parts = []; if (boss) parts.push(`هزمت ${lvlBossDef(gl).name} 👑`);
+    if (last) parts.push('أنهيت الـ 200 مرحلة في الـ 20 جزيرة 🏆'); else if (newIsl) parts.push(`فتحت جزيرة جديدة 🏝 ${nth.emoji} ${nth.name}`); else parts.push(`انفتحت المرحلة ${lv + 1} 🔓`);
     $('oSub').textContent = parts.join(' · '); $('oSub').classList.remove('hidden');
     $('oAgain').textContent = last ? '↺ العب المرحلة مجدداً' : newIsl ? `▶ المرحلة التالية (${nth.emoji} ${nth.name})` : '▶ المرحلة التالية';
     fillStats(best, rec); $('oWave').textContent = `${th.emoji} ${lv}/${LPI}`; show('over'); H.hud.classList.add('hidden');

@@ -123,9 +123,11 @@ function mergeStates(local, cloud, sameAccount) {
   const fxPref = cloudNewer ? (cSh.headFx || lSh.headFx || 'default') : (lSh.headFx || cSh.headFx || 'default');
   const headFx = fxOwned[fxPref] ? fxPref : 'default';
 
-  const lB = Array.isArray(local.islands?.b) ? local.islands.b.map(Number) : [];
-  const cB = Array.isArray(cloud.islands?.b) ? cloud.islands.b.map(Number) : [];
-  const beaten = [...new Set([...lB, ...cB])].filter(x => x >= 1 && x <= 100).sort((a, b) => a - b);
+  // ترقية أرقام المراحل من النظام القديم (5 مراحل/جزيرة) إلى الجديد (10 مراحل/جزيرة)
+  const migIsl = b => (b || []).map(Number).filter(x => x >= 1 && x <= 100).map(x => (Math.ceil(x / 5) - 1) * 10 + ((x - 1) % 5) + 1);
+  const lB = Array.isArray(local.islands?.b) ? (local.islands?.v === 2 ? local.islands.b.map(Number) : migIsl(local.islands.b)) : [];
+  const cB = Array.isArray(cloud.islands?.b) ? (cloud.islands?.v === 2 ? cloud.islands.b.map(Number) : migIsl(cloud.islands.b)) : [];
+  const beaten = [...new Set([...lB, ...cB])].filter(x => x >= 1 && x <= 200).sort((a, b) => a - b);
 
   const settings = cloudNewer
     ? { ...(local.settings || {}), ...(cloud.settings || {}) }
@@ -145,7 +147,7 @@ function mergeStates(local, cloud, sameAccount) {
       fxOwned,
       headFx,
     },
-    islands: { b: beaten, won: !!(local.islands?.won || cloud.islands?.won), migrated: true },
+    islands: { b: beaten, won: !!(local.islands?.won || cloud.islands?.won), migrated: true, v: 2 },
     bestScore: Math.max(+local.bestScore || 0, +cloud.bestScore || 0),
     bestWave: Math.max(+local.bestWave || 0, +cloud.bestWave || 0),
     endlessBest: Math.max(+local.endlessBest || 0, +cloud.endlessBest || 0),
