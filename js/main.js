@@ -15,7 +15,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const SYNC_KEYS = new Set(['ns_islands_v1', 'ns_best', 'ns_best_wave', 'ns_settings']);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); if (!window.__nsRestoring && SYNC_KEYS.has(k)) { localStorage.setItem('ns_local_ts', String(Date.now())); window.dispatchEvent(new CustomEvent('ns:save')); } } catch { } } };
 
-const DEFAULTS = { fov: 75, viewDist: 1, bs: 1, sensT: 1, sensM: 1, smooth: 0.5, quality: 'auto', vol: 0.8, music: true, autoFire: false, assist: true, invert: false, leftFire: false, fps: false, shake: true, vibe: true, view: 'fp', zoomIdx: 1, fpsCap: 60, musicVol: 1, bop: 1, unscopeRun: true, unreloadRun: true, leanAim: true, layout: {} };
+const DEFAULTS = { fov: 75, viewDist: 1, bs: 1, sensT: 1, sensM: 1, smooth: 0.5, quality: 'auto', vol: 0.8, music: true, autoFire: false, assist: true, invert: false, leftFire: false, fps: false, shake: true, vibe: true, view: 'fp', zoomIdx: 1, fpsCap: 60, musicVol: 1, bop: 1, unscopeRun: true, leanAim: true, layout: {} };
 const S = Object.assign({}, DEFAULTS, LS.get('ns_settings', {}));
 const saveSettings = () => LS.set('ns_settings', S);
 // طلب قصي: الحساسية +25% (مرة وحدة، لكل اللي عندهم إعدادات محفوظة)
@@ -530,8 +530,8 @@ function updatePlayer(dt) {
   const wishX = fx_ * my + rx * mx, wishZ = fz * my + rz * mx;
   if (!P.autoRun && !P.holdScope && P.scoped && inp.sprint && my > 0.3 && S.unscopeRun !== false) setScope(false); if (!P.autoRun && P.prone && inp.sprint && my > 0.3) setProne(false); const sprint = inp.sprint && my > 0.3 && !P.scoped && !P.prone; P.sprinting = sprint;
   if (hintT > 0 && (Math.abs(inp.moveX) + Math.abs(inp.moveY) > 0.3) && hintT < 5) hintT = Math.min(hintT, 0.5);
-  if (sprint && P.reloadT >= 0 && S.unreloadRun !== false) P.reloadT = -1; // طلب قصي: الركض يوقف التلقيم (اختياري)
-  const spd = (sprint ? 8.6 : 6.4) * (P.reloadT >= 0 ? 0.92 : 1) * (1 - 0.35 * P.ads) * (P.prone ? 0.32 : 1) * P.perk.speed;
+  // التلقيم يكمل أثناء أي حركة (مشي/ركض/اندفاع/قفز/انبطاح) وبسرعة حركة طبيعية كاملة
+  const spd = (sprint ? 8.6 : 6.4) * (1 - 0.35 * P.ads) * (P.prone ? 0.32 : 1) * P.perk.speed;
   P.dashCD -= dt; P.invuln -= dt;
   if (inp.dash && P.dashCD <= 0) {
     let dx = wishX, dz = wishZ; if (Math.hypot(dx, dz) < 0.2) { dx = fx_; dz = fz; } const L = Math.hypot(dx, dz); P.vel.x = dx / L * 19; P.vel.z = dz / L * 19; if (P.vel.y < 0) P.vel.y = 0;
@@ -836,7 +836,7 @@ function bindSettings() {
   { const sv = $('sView'); sv.value = S.view; sv.addEventListener('change', () => { S.view = sv.value; P.view = S.view; saveSettings(); }); }
   $('sBs').addEventListener('input', applyHudSettings);
   const bindC = (id, key, cb) => { const el = $(id); el.checked = !!S[key]; el.addEventListener('change', () => { S[key] = el.checked; saveSettings(); cb && cb(); applyHudSettings(); }); };
-  bindC('sMusic', 'music', () => sound.setMusic(S.music)); bindC('sAuto', 'autoFire'); bindC('sAssist', 'assist'); bindC('sInvert', 'invert'); bindC('sUnscope', 'unscopeRun'); bindC('sUnreload', 'unreloadRun'); bindC('sLeanAim', 'leanAim'); bindC('sLeftFire', 'leftFire'); bindC('sFps', 'fps'); bindC('sShake', 'shake'); bindC('sVibe', 'vibe');
+  bindC('sMusic', 'music', () => sound.setMusic(S.music)); bindC('sAuto', 'autoFire'); bindC('sAssist', 'assist'); bindC('sInvert', 'invert'); bindC('sUnscope', 'unscopeRun'); bindC('sLeanAim', 'leanAim'); bindC('sLeftFire', 'leftFire'); bindC('sFps', 'fps'); bindC('sShake', 'shake'); bindC('sVibe', 'vibe');
   const q = $('sQuality'); q.value = S.quality; q.addEventListener('change', () => { S.quality = q.value; saveSettings(); applyQualityLive(); });
 }
 function closeSettings() { applyHudSettings(); if (settingsReturn === 'game') { settingsReturn = 'pause'; resumeGame(); return; } show(settingsReturn); }
