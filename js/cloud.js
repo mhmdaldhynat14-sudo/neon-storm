@@ -13,8 +13,6 @@ const SHOP_KEY = 'ns_shop_v1';
 const PROG_KEY = 'ns_islands_v1';
 const BEST_KEY = 'ns_best';
 const WAVE_KEY = 'ns_best_wave';
-const ENDLESS_BEST_KEY = 'ns_endless_best';
-const ENDLESS_WAVE_KEY = 'ns_endless_wave';
 const DAILY_KEY = 'ns_daily_v1';
 const SET_KEY = 'ns_settings';
 const TS_KEY = 'ns_local_ts';
@@ -38,12 +36,10 @@ function readLocalState() {
   const islands = readJSON(PROG_KEY, { b: [], won: false, migrated: true });
   const bestScore = +readJSON(BEST_KEY, 0) || 0;
   const bestWave = +readJSON(WAVE_KEY, 0) || 0;
-  const endlessBest = +readJSON(ENDLESS_BEST_KEY, 0) || 0;
-  const endlessWave = +readJSON(ENDLESS_WAVE_KEY, 0) || 0;
   const daily = readJSON(DAILY_KEY, null);
   const settings = readJSON(SET_KEY, {});
   const updatedAt = +localStorage.getItem(TS_KEY) || 0;
-  return { shop, islands, bestScore, bestWave, endlessBest, endlessWave, daily, settings, updatedAt };
+  return { shop, islands, bestScore, bestWave, daily, settings, updatedAt };
 }
 
 function isEmptyState(st) {
@@ -55,7 +51,7 @@ function isEmptyState(st) {
   const beaten = (st.islands && Array.isArray(st.islands.b)) ? st.islands.b.length : 0;
   return (+sh.coins || 0) === 0 && !hasBought && !hasUp && !hasSkins && !hasFx &&
     (+sh.armor || 0) === 0 && (+sh.shield || 0) === 0 && (+sh.heart || 0) === 0 && (+sh.acap || 0) === 0 &&
-    beaten === 0 && (+st.bestScore || 0) === 0 && (+st.endlessBest || 0) === 0 && !(st.daily && st.daily.lastClaimDate);
+    beaten === 0 && (+st.bestScore || 0) === 0 && !(st.daily && st.daily.lastClaimDate);
 }
 
 function mergeDaily(lD, cD, cloudNewer) {
@@ -150,8 +146,6 @@ function mergeStates(local, cloud, sameAccount) {
     islands: { b: beaten, won: !!(local.islands?.won || cloud.islands?.won), migrated: true, v: 2 },
     bestScore: Math.max(+local.bestScore || 0, +cloud.bestScore || 0),
     bestWave: Math.max(+local.bestWave || 0, +cloud.bestWave || 0),
-    endlessBest: Math.max(+local.endlessBest || 0, +cloud.endlessBest || 0),
-    endlessWave: Math.max(+local.endlessWave || 0, +cloud.endlessWave || 0),
     daily: mergeDaily(local.daily, cloud.daily, cloudNewer),
     settings,
     updatedAt: Math.max(+local.updatedAt || 0, +cloud.updatedAt || 0, Date.now()),
@@ -165,8 +159,6 @@ function applyStateToLocal(st, uid) {
     if (st.islands) writeJSON(PROG_KEY, st.islands);
     if (st.bestScore != null) writeJSON(BEST_KEY, +st.bestScore || 0);
     if (st.bestWave != null) writeJSON(WAVE_KEY, +st.bestWave || 0);
-    if (st.endlessBest != null) writeJSON(ENDLESS_BEST_KEY, +st.endlessBest || 0);
-    if (st.endlessWave != null) writeJSON(ENDLESS_WAVE_KEY, +st.endlessWave || 0);
     if (st.daily) writeJSON(DAILY_KEY, st.daily);
     if (st.settings && Object.keys(st.settings).length) writeJSON(SET_KEY, st.settings);
     localStorage.setItem(TS_KEY, String(+st.updatedAt || Date.now()));
@@ -200,11 +192,9 @@ export async function submitLeaderboard(stats = {}) {
 
     const bestScore = Math.max(+existing.bestScore || 0, +local.bestScore || 0, +stats.bestScore || 0);
     const bestWave = Math.max(+existing.bestWave || 0, +local.bestWave || 0, +stats.bestWave || 0);
-    const endlessScore = Math.max(+existing.endlessScore || 0, +local.endlessBest || 0, +stats.endlessScore || 0);
-    const endlessWave = Math.max(+existing.endlessWave || 0, +local.endlessWave || 0, +stats.endlessWave || 0);
 
     // Avoid writing totally empty 0/0 rows unless player actually played
-    if (bestScore === 0 && endlessScore === 0 && bestWave === 0 && endlessWave === 0) {
+    if (bestScore === 0 && bestWave === 0) {
       return { ok: true, skipped: true };
     }
 
@@ -214,8 +204,6 @@ export async function submitLeaderboard(stats = {}) {
       photo: _currentUser.photoURL || '',
       bestScore,
       bestWave,
-      endlessScore,
-      endlessWave,
       updatedAt: Date.now(),
     };
     await _fsMod.setDoc(ref, payload, { merge: true });
@@ -245,8 +233,6 @@ export async function fetchLeaderboard() {
         photo: d.photo || '',
         bestScore: +d.bestScore || 0,
         bestWave: +d.bestWave || 0,
-        endlessScore: +d.endlessScore || 0,
-        endlessWave: +d.endlessWave || 0,
         updatedAt: +d.updatedAt || 0,
       });
     });

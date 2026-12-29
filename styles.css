@@ -356,11 +356,9 @@ body.editing #hud{z-index:45}
 .cbtn{font-family:inherit;font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.09);color:#fff;cursor:pointer}
 .cbtn.out{border-color:rgba(255,90,120,.45);color:#ff9cb0}
 
-/* ===== 5 Viral & Retention Upgrades (Endless, Leaderboard, Daily, Skins, Share) ===== */
+/* ===== 5 Viral & Retention Upgrades (Leaderboard, Daily, Skins, Share) ===== */
 .playrow{display:flex;gap:8px}
 .playrow .big{flex:1;min-width:0;font-size:17px;padding:11px 10px;white-space:nowrap}
-.big.endlessbtn{background:linear-gradient(90deg,#ff3df0,#7a5cff);border:none;color:#fff;box-shadow:0 0 22px rgba(255,61,240,.45)}
-.big.endlessbtn:hover{filter:brightness(1.08)}
 .menu3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .menu3 .big{font-size:15px;padding:10px 6px;white-space:nowrap}
 .dailybtn{position:relative}

@@ -15,7 +15,6 @@ function roundRect(ctx, x, y, w, h, r) {
 export function renderResultCardCanvas({
   playerName = 'بطل النيون',
   modeLabel = 'طور القصة',
-  isEndless = false,
   score = 0,
   waveLabel = '1',
   kills = 0,
@@ -108,7 +107,7 @@ export function renderResultCardCanvas({
   roundRect(ctx, 110, 232, W - 220, 92, 24);
   ctx.fillStyle = 'rgba(18, 25, 58, 0.85)';
   ctx.fill();
-  ctx.strokeStyle = isEndless ? 'rgba(255, 61, 240, 0.65)' : 'rgba(56, 246, 255, 0.5)';
+  ctx.strokeStyle = 'rgba(56, 246, 255, 0.5)';
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
@@ -142,7 +141,7 @@ export function renderResultCardCanvas({
 
   // 7) 4 Stat Tiles (2x2)
   const tiles = [
-    { label: isEndless ? 'الموجة' : 'المرحلة', value: String(waveLabel), color: '#38f6ff' },
+    { label: 'المرحلة', value: String(waveLabel), color: '#38f6ff' },
     { label: 'القتلى', value: String(kills), color: '#ff3df0' },
     { label: 'إصابات الرأس', value: String(heads), color: '#ffd166' },
     { label: 'الدقة', value: String(accuracy), color: '#5dff8f' },
