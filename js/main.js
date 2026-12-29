@@ -225,7 +225,7 @@ function setBossBar(B) { const nm = H.boss.querySelector('.name'); if (nm) { nm.
 function updateShockwaves(dt) { for (let i = shockwaves.length - 1; i >= 0; i--) { const s = shockwaves[i]; s.r += s.speed * dt; if (!s.hit && P.alive) { const d = Math.hypot(P.pos.x - s.x, P.pos.z - s.z); if (Math.abs(d - s.r) < 1.0 && P.pos.y - s.y < 0.7) { s.hit = true; G.damagePlayer(26 * (enemies.boss ? enemies.boss.dmgMul : 1), new THREE.Vector3(s.x, 0, s.z)); P.vel.y = 6; P.onGround = false; } } if (s.r > s.max) shockwaves.splice(i, 1); } }
 G.onGrenade = () => { if (!G.nadeWarned) { G.nadeWarned = true; feed('⚠ قنبلة! تحرّك', true); } };
 G.summonAround = (pos, type, n) => { for (let i = 0; i < n; i++) { const p = world.randomOpenPoint(pos.x, pos.z, 5); enemies.spawn(type, p, { aware: true, hpMul: diff().hp, dmgMul: diff().dmg, level: G.wave, isl: islOf(G.gl || 1) }); } };
-G.addScore = (pts, useMult = true) => { const em = G.endless ? (G.endlessMult || 1) : 1; const v = Math.round(pts * (useMult ? G.mult : 1) * em); G.score += v; return v; };
+G.addScore = (pts, useMult = true) => { const v = Math.round(pts * (useMult ? G.mult : 1)); G.score += v; return v; };
 const STREAK = { 2: 'قتل مزدوج!', 3: 'قتل ثلاثي!', 5: 'سلسلة نارية! 🔥', 8: 'لا يمكن إيقافك!', 12: 'أسطورة الساحة!', 16: 'وحش!!', 20: 'إله الحرب!' };
 G.onEnemyKilled = (e, info) => {
   if (e.demo) return;
@@ -280,48 +280,12 @@ const islDone = i => { let n = 0; for (let l = 1; l <= LPI; l++) if (beatenLvl(g
 
 
 function markBeaten(gl) { if (!PROG.b.includes(gl)) PROG.b.push(gl); if (gl >= TOTAL) PROG.won = true; LS.set(PKEY, PROG); }
-function endlessMult(w) { return 1 + Math.max(0, (w | 0) - 1) * 0.5; }
-function endlessBossIdx(w) { return ((Math.max(1, Math.floor(w / 3)) - 1) % BOSSES.length) + 1; }
 function diff() {
   const w = G.wave, gl = G.gl || 1;
-  if (G.endless) {
-    return { hp: 1 + (w - 1) * 0.16, dmg: 1 + (w - 1) * 0.09, speed: 1 + Math.min(0.45, (w - 1) * 0.03) };
-  }
   return { hp: (1 + (w - 1) * 0.09) * (1 + (gl - 1) * 0.006), dmg: (1 + (w - 1) * 0.06) * (1 + (gl - 1) * 0.0035), speed: 1 + Math.min(0.32, (w - 1) * 0.02) };
 }
 let spawnQueue = [], spawnT = 0, intermission = 0, maxAlive = 6;
 function startWave(k) {
-  if (G.endless) {
-    G.waveIn = k; G.wave = k; G.nW = Infinity; G.endlessMult = endlessMult(k);
-    const thIdx = Math.floor((k - 1) / 5) % THEMES.length;
-    const themeChanged = k > 1 && (k - 1) % 5 === 0;
-    if (themeChanged || !G.theme) {
-      G.theme = world.setTheme(thIdx);
-      applyTheme(G.theme);
-      if (themeChanged) world.restoreProps();
-    }
-    const TH = G.theme || THEMES[0];
-    const boss = k % 3 === 0;
-    let r = 2 + Math.floor(k * 1.35), s = 1 + Math.floor(k * 0.95), d = k >= 2 ? Math.floor(k * 0.7) : 0, br = k >= 4 ? Math.floor((k - 2) / 2) : 0;
-    if (boss) { r = Math.ceil(r * 0.45); s = Math.ceil(s * 0.45); d = Math.ceil(d * 0.45); br = Math.floor(br * 0.5); }
-    spawnQueue = [];
-    for (let i = 0; i < r; i++) spawnQueue.push('rusher');
-    for (let i = 0; i < s; i++) spawnQueue.push('soldier');
-    for (let i = 0; i < d; i++) spawnQueue.push('drone');
-    for (let i = 0; i < br; i++) spawnQueue.push('brute');
-    for (let i = spawnQueue.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [spawnQueue[i], spawnQueue[j]] = [spawnQueue[j], spawnQueue[i]]; }
-    if (boss) spawnQueue.unshift('boss');
-    maxAlive = Math.min(6 + k, 16); spawnT = 1.1;
-    const subParts = [`مضاعف النقاط ×${G.endlessMult.toFixed(1)}`, `${spawnQueue.length} أعداء`];
-    if (boss) subParts.unshift(`⚠ زعيم قادم: ${bossFor(endlessBossIdx(k)).name} 👑`);
-    if (themeChanged) subParts.push(`ساحة جديدة: ${TH.emoji} ${TH.name}`);
-    announce(`♾️ البقاء · الموجة ${k}`, subParts.join(' · '));
-    sound.play(boss ? 'boss' : 'wave');
-    G.waveTotal = spawnQueue.length; G.waveKilled0 = G.kills;
-    WEAPONS.forEach((w, lw) => { if (w.unlockWave && !w.price && w.unlockWave <= k && P.weapons[lw] && !P.weapons[lw].owned) { P.weapons[lw].owned = true; setTimeout(() => { feed(`سلاح جديد: ${w.name}!`, true); sound.play('pickup'); }, 1800); } });
-    return;
-  }
-
   const gl = G.gl || 1; G.waveIn = k; G.nW = nWaves(gl); const n = G.wave = ewBase(gl) + k - 1; const boss = isBossLvl(gl) && k >= G.nW; const TH = G.theme || THEMES[0], lv = lvOf(gl);
 
   let r = 2 + Math.floor(n * 1.3), s = 1 + Math.floor(n * 0.9), d = n >= 3 ? Math.floor((n - 1) * 0.75) : 0, br = n >= 6 ? Math.floor((n - 4) / 2) : 0;
@@ -350,28 +314,16 @@ function updateWaves(dt) {
   spawnT -= dt;
   if (spawnQueue.length && spawnT <= 0 && enemies.alive() < maxAlive) {
     const type = spawnQueue.shift(); const df = diff(); const pos = pickSpawn();
-    const bIdx = G.endless ? endlessBossIdx(G.wave || 3) : bossIdx(G.gl || 1);
-    const BS = type === 'boss' ? (G.endless ? bossFor(bIdx) : lvlBossDef(G.gl || 1)) : null;
-    const islNum = G.endless ? ((Math.floor((G.wave - 1) / 5) % ISL) + 1) : islOf(G.gl || 1);
+    const bIdx = bossIdx(G.gl || 1);
+    const BS = type === 'boss' ? lvlBossDef(G.gl || 1) : null;
+    const islNum = islOf(G.gl || 1);
     const skinIsl = (G.theme && G.theme.skin) ? G.theme.skin : islNum;
     enemies.spawn(type, pos, { boss: BS, hpMul: df.hp * (BS ? BS.hp : 1), dmgMul: df.dmg * (BS ? BS.dmg : 1), speedMul: BS ? 1 : df.speed, level: G.wave, isl: skinIsl, aware: G.wave > 1 && Math.random() < 0.5 });
-    if (BS) { setBossBar(BS); H.boss.classList.remove('hidden'); announce(`${BS.name}!`, !G.endless && isMidBoss(G.gl || 1) ? '🛡 حارس الزعيم · أضعف من الزعيم الكامل، لكن لا تستهن به!' : bIdx === 1 ? 'اقفز فوق الموجة الأرضية 🦘' : `زعيم ${(G.theme || THEMES[0]).name} · أقوى من اللي قبله 💪`); }
+    if (BS) { setBossBar(BS); H.boss.classList.remove('hidden'); announce(`${BS.name}!`, isMidBoss(G.gl || 1) ? '🛡 حارس الزعيم · أضعف من الزعيم الكامل، لكن لا تستهن به!' : bIdx === 1 ? 'اقفز فوق الموجة الأرضية 🦘' : `زعيم ${(G.theme || THEMES[0]).name} · أقوى من اللي قبله 💪`); }
     spawnT = Math.max(0.32, 1.2 - G.wave * 0.055) * (0.7 + Math.random() * 0.6);
   }
   if (!spawnQueue.length && enemies.alive() === 0) {
     for (const q of Daily.onWaveClear()) notifyQuestDone(q);
-    if (G.endless) {
-      const bonus = G.addScore(500 * G.wave, false);
-      const waveCoins = 40 + G.wave * 20;
-      Shop.add(waveCoins); coinPop(waveCoins);
-      announce(`اكتملت الموجة ${G.wave}! 🔥`, `+${bonus} نقطة · +${waveCoins} 💰`);
-      sound.play('waveClear');
-      intermission = 6; P.hp = Math.min(P.maxHp, P.hp + 20);
-      if (G.wave % 2 === 0) { setTimeout(offerPerks, 1400); world.restoreProps(); }
-      LS.set('ns_endless_wave', Math.max(LS.get('ns_endless_wave', 0), G.wave));
-      LS.set('ns_endless_best', Math.max(LS.get('ns_endless_best', 0), G.score));
-      return;
-    }
     const lvlDone = (G.waveIn || 1) >= (G.nW || 1), gl = G.gl || 1;
     if (lvlDone) { G.addScore((gl >= TOTAL ? 5000 : 1500) * Math.ceil(gl / LPI) + 400 * G.wave, false); sound.play('waveClear'); levelDone(gl); return; }
     const bonus = G.addScore(400 * G.wave, false);
@@ -651,7 +603,7 @@ function updateHUD(dt) {
   const hp = Math.ceil(P.hp), ar = Math.ceil(P.armor);
   const hpp = Math.round(hp / P.maxHp * 100) + '%'; setStyle(H.hpfill, 'hpw', 'width', hpp); setStyle(H.hpghost, 'hpg', 'width', hpp); setText(H.hpnum, 'hp', String(hp)); H.hpfill.classList.toggle('low', hp <= 30);
   setStyle(H.arfill, 'arw', 'width', Math.min(100, ar / Shop.armorCap() * 100) + '%'); setText(H.arnum, 'ar', String(ar));
-  setText(H.wavenum, 'wave', G.endless ? `♾️ موجة ${G.wave || 1} · ×${(G.endlessMult || 1).toFixed(1)}` : `${(G.theme || THEMES[0]).emoji} ${lvOf(G.gl || 1)} - موجة ${G.waveIn || 1}/${G.nW || 1}`); setText(H.score, 'score', G.score.toLocaleString('en-US'));
+  setText(H.wavenum, 'wave', `${(G.theme || THEMES[0]).emoji} ${lvOf(G.gl || 1)} - موجة ${G.waveIn || 1}/${G.nW || 1}`); setText(H.score, 'score', G.score.toLocaleString('en-US'));
   setText(H.combo, 'combo', G.streak >= 2 ? `×${G.mult.toFixed(1)} سلسلة ${G.streak}` : '');
   setText(H.enum, 'enum', String(enemies.alive() + spawnQueue.length)); setText(H.coins, 'coins', String(Shop.coins));
   const W = P.weapons[P.cur]; const _sk = Shop.skinDef(); setText(H.wname, 'wn', _sk && _sk.id !== 'default' ? `${W.def.name} ${_sk.icon}` : W.def.name); setText(H.mag, 'mag', String(W.mag)); setText(H.reserve, 'res', '/ ' + (W.reserve === Infinity ? '∞' : W.reserve));
@@ -818,15 +770,6 @@ function resetGame() {
   intermission = 0; spawnQueue = [];
   hideStoryToast(); H.boss.classList.add('hidden'); for (const k in last) delete last[k]; for (const b of ehpPool) { b.on = false; b.el.style.opacity = 0; }
 }
-function startEndless() {
-  sound.init(); sound.setVolume(S.vol); sound.setMusic(S.music);
-  resetGame();
-  G.endless = true; G.endlessMult = 1; G.gl = 1; G.level = 1;
-  G.theme = world.setTheme(0); applyTheme(G.theme);
-  G.mode = 'play'; show(null); H.hud.classList.remove('hidden'); input.setTouchVisible(input.touchMode); applyHudSettings();
-  startWave(1); input.lock();
-  const hc = LS.get('ns_hint', 0); if (input.touchMode && hc < 3) { LS.set('ns_hint', hc + 1); hintT = 7; $('hints').classList.remove('hidden'); } else $('hints').classList.add('hidden');
-}
 function startGame(lvl) {
   sound.init(); sound.setVolume(S.vol); sound.setMusic(S.music);
   const qs = new URLSearchParams(location.search), dbgB = +(qs.get('boss') || 0), useBoss = dbgB >= 1 && dbgB <= BOSSES.length && !G.bossUsed;
@@ -834,7 +777,7 @@ function startGame(lvl) {
   let gl = clamp((lvl | 0) || G.gl || 1, 1, TOTAL);
   if (useBoss) { gl = glOf(dbgB, LPI); G.bossUsed = true; }
   else if (useHook) { gl = glOf(dbgI, clamp(+(qs.get('level') || 1) | 0, 1, LPI)); G.hookUsed = true; }
-  resetGame(); G.endless = false; G.endlessMult = 1; G.gl = gl; G.level = gl; G.selIsl = islOf(gl); G.theme = world.setTheme(islOf(gl) - 1); applyTheme(G.theme);
+  resetGame(); G.gl = gl; G.level = gl; G.selIsl = islOf(gl); G.theme = world.setTheme(islOf(gl) - 1); applyTheme(G.theme);
   G.mode = 'play'; show(null); H.hud.classList.remove('hidden'); input.setTouchVisible(input.touchMode); applyHudSettings();
   const eb = ewBase(gl); P.weapons.forEach(w => { if (w.def.unlockWave && !w.def.price && w.def.unlockWave < eb) w.owned = true; });
   startWave(useBoss ? nWaves(gl) : 1); if (dbgB || dbgI || qs.has('debug')) window.__ns = { G, P, enemies, fire, applySkill, levelDone, openLevels, openIslands, startGame, PROG, world, isBossLvl, bossIdx, nWaves, dbgWave(k) { enemies.clear(); intermission = 0; startWave(k); }, dbgQueue: () => spawnQueue.slice(), fire, applySkill }; input.lock();
@@ -870,27 +813,6 @@ function fillStats(best, rec) { $('oScore').textContent = G.score.toLocaleString
 function die() {
   P.alive = false; P.deathT = 0; sound.play('gameover'); input.unlock();
   Daily.onGameFinish(); updateDailyDot();
-  if (G.endless) {
-    const best = LS.get('ns_endless_best', 0), rec = G.score > best;
-    if (rec) LS.set('ns_endless_best', G.score);
-    const bestW = Math.max(LS.get('ns_endless_wave', 0), G.wave || 1);
-    LS.set('ns_endless_wave', bestW);
-    submitLeaderboard({ endlessScore: Math.max(best, G.score), endlessWave: bestW });
-    setTimeout(() => {
-      resetShareUI();
-      $('oCoins').textContent = `💰 الرصيد ${Shop.coins.toLocaleString('en-US')}`; $('oShop').classList.remove('hidden');
-      $('oMenu').textContent = '⌂ القائمة';
-      G.mode = 'over'; G.overKind = 'endless';
-      $('oTitle').textContent = '♾️ انتهى البقاء!'; $('oTitle').className = 'danger';
-      $('oSub').textContent = `♾️ البقاء اللانهائي · موجة ${G.wave || 1} · مضاعف ×${(G.endlessMult || 1).toFixed(1)}`;
-      $('oSub').classList.remove('hidden');
-      $('oAgain').textContent = '↺ أعد البقاء';
-      fillStats(best, rec);
-      $('oWave').textContent = `♾️ موجة ${G.wave || 1}`;
-      show('over'); H.hud.classList.add('hidden');
-    }, 1600);
-    return;
-  }
   const best = LS.get('ns_best', 0), rec = G.score > best; if (rec) LS.set('ns_best', G.score);
   const bestW = Math.max(LS.get('ns_best_wave', 0), G.wave); LS.set('ns_best_wave', bestW);
   submitLeaderboard({ bestScore: Math.max(best, G.score), bestWave: bestW });
@@ -1018,7 +940,6 @@ $('shopBody').addEventListener('click', e => {
 });
 $('shopBack').addEventListener('click', e => { e.preventDefault(); sound.init(); sound.play('ui'); closeShop(); });
 click('mShop', () => openShop('menu')); click('lvlShop', () => openShop('levels')); click('oShop', () => openShop('over'));
-click('mEndless', () => { tryFullscreen(); startEndless(); });
 
 // ===== اليومية والمهمات =====
 function updateDailyDot() {
@@ -1090,16 +1011,12 @@ click('mDaily', openDaily);
 click('dailyBack', () => { show('menu'); updateBest(); updateDailyDot(); });
 
 // ===== لوحة المتصدرين العالمية =====
-let lbTab = 'story', lbRows = null, lbLastErr = null;
+let lbRows = null, lbLastErr = null;
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function updateLbTabs() {
-  document.querySelectorAll('#lbTabs .tab').forEach(b => b.classList.toggle('on', b.dataset.lbtab === lbTab));
-}
 function renderLeaderboard() {
   const body = $('lbBody'), meBox = $('lbMe');
-  const isEnd = lbTab === 'endless';
-  const localBest = LS.get(isEnd ? 'ns_endless_best' : 'ns_best', 0);
-  const localWave = LS.get(isEnd ? 'ns_endless_wave' : 'ns_best_wave', 0);
+  const localBest = LS.get('ns_best', 0);
+  const localWave = LS.get('ns_best_wave', 0);
   const user = Cloud.getUser();
 
   if (lbRows === null && !lbLastErr) {
@@ -1108,14 +1025,11 @@ function renderLeaderboard() {
     const msg = lbLastErr === 'offline'
       ? '📴 أنت حالياً بدون اتصال بالإنترنت.'
       : '☁️ لوحة المتصدرين العالمية غير متاحة حالياً (تأكد من الاتصال).';
-    body.innerHTML = `<div class="lbempty"><div>${msg}</div><div class="lbloc">أفضل رقم على جهازك (${isEnd ? 'البقاء اللانهائي' : 'القصة'}): <b>${Number(localBest).toLocaleString('en-US')}</b> · موجة <b>${localWave}</b></div></div>`;
+    body.innerHTML = `<div class="lbempty"><div>${msg}</div><div class="lbloc">أفضل رقم على جهازك (القصة): <b>${Number(localBest).toLocaleString('en-US')}</b> · موجة <b>${localWave}</b></div></div>`;
   } else {
     const sorted = [...lbRows]
-      .filter(r => isEnd ? (r.endlessScore > 0 || r.endlessWave > 0) : (r.bestScore > 0 || r.bestWave > 0))
-      .sort((a, b) => isEnd
-        ? ((b.endlessScore - a.endlessScore) || (b.endlessWave - a.endlessWave))
-        : ((b.bestScore - a.bestScore) || (b.bestWave - a.bestWave))
-      )
+      .filter(r => (r.bestScore > 0 || r.bestWave > 0))
+      .sort((a, b) => ((b.bestScore - a.bestScore) || (b.bestWave - a.bestWave)))
       .slice(0, 50);
 
     if (!sorted.length) {
@@ -1126,15 +1040,15 @@ function renderLeaderboard() {
         const rank = idx + 1;
         const badge = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
         const isMe = !!(user && r.uid === user.uid);
-        const sc = isEnd ? r.endlessScore : r.bestScore;
-        const wv = isEnd ? r.endlessWave : r.bestWave;
+        const sc = r.bestScore;
+        const wv = r.bestWave;
         const ava = r.photo
           ? `<img class="lbava" src="${escHtml(r.photo)}" alt="" referrerpolicy="no-referrer">`
           : `<div class="lbava cinit">${escHtml((r.name || 'ن')[0].toUpperCase())}</div>`;
         h += `<div class="lbrow${isMe ? ' me' : ''}${rank <= 3 ? ' top' + rank : ''}">` +
           `<div class="lbrank">${badge}</div>${ava}` +
           `<div class="lbname">${escHtml(r.name)}${isMe ? ' <small>(أنت)</small>' : ''}</div>` +
-          `<div class="lbwave">${isEnd ? '♾️ موجة ' : 'موجة '}${wv}</div>` +
+          `<div class="lbwave">موجة ${wv}</div>` +
           `<div class="lbscore">${Number(sc).toLocaleString('en-US')}</div></div>`;
       });
       h += '</div>';
@@ -1146,8 +1060,8 @@ function renderLeaderboard() {
       const myIdx = sorted.findIndex(r => r.uid === user.uid);
       const myRankTxt = myIdx >= 0 ? `#${myIdx + 1}` : '—';
       const myName = escHtml(Cloud.getPlayerName());
-      const mySc = myIdx >= 0 ? (isEnd ? sorted[myIdx].endlessScore : sorted[myIdx].bestScore) : localBest;
-      const myWv = myIdx >= 0 ? (isEnd ? sorted[myIdx].endlessWave : sorted[myIdx].bestWave) : localWave;
+      const mySc = myIdx >= 0 ? sorted[myIdx].bestScore : localBest;
+      const myWv = myIdx >= 0 ? sorted[myIdx].bestWave : localWave;
       meBox.innerHTML = `<div class="lbmerow"><span class="lbrank">${myRankTxt}</span><span class="lbname">ترتيبك: <b>${myName}</b></span><span class="lbwave">موجة ${myWv}</span><span class="lbscore">${Number(mySc).toLocaleString('en-US')}</span></div>`;
       return;
     }
@@ -1162,7 +1076,6 @@ function renderLeaderboard() {
 }
 async function openLeaderboard(force = false) {
   show('leaderboard');
-  updateLbTabs();
   if (force || lbRows === null) {
     lbRows = null; lbLastErr = null;
     renderLeaderboard();
@@ -1172,10 +1085,6 @@ async function openLeaderboard(force = false) {
   }
   renderLeaderboard();
 }
-$('lbTabs')?.addEventListener('click', e => {
-  const b = e.target.closest('[data-lbtab]'); if (!b) return;
-  sound.init(); sound.play('ui'); lbTab = b.dataset.lbtab; updateLbTabs(); renderLeaderboard();
-});
 click('mLeader', () => openLeaderboard(true));
 click('lbBack', () => { show('menu'); updateBest(); });
 click('lbRefresh', () => openLeaderboard(true));
@@ -1190,8 +1099,7 @@ click('oShare', async () => {
     const sk = Shop.skinDef();
     const res = await shareResultCard({
       playerName: Cloud.getPlayerName(),
-      modeLabel: G.endless ? '♾️ البقاء اللانهائي' : 'طور القصة',
-      isEndless: !!G.endless,
+      modeLabel: 'طور القصة',
       score: G.score,
       waveLabel: $('oWave').textContent || '1',
       kills: G.kills,
@@ -1272,8 +1180,8 @@ $('sLayout').addEventListener('click', openLayoutEditor);
 click('mSettings', () => { settingsReturn = 'menu'; show('settings'); });
 click('mHow', () => show('how')); click('howBack', () => show('menu'));
 click('setBack', closeSettings);
-click('pResume', resumeGame); click('pSettings', () => { settingsReturn = 'pause'; show('settings'); }); click('pRestart', () => { G.mode = 'paused'; if (G.endless) startEndless(); else startGame(G.gl); }); click('pLevels', () => openLevels()); click('pMenu', toMenu);
-click('oAgain', () => { if (G.overKind === 'endless') startEndless(); else startGame(G.overKind === 'next' ? Math.min(TOTAL, (G.gl || 1) + 1) : G.gl); }); click('oMenu', () => { if (G.overKind === 'endless') toMenu(); else openLevels(G.overKind === 'next' && lvOf(G.gl || 1) === LPI ? islOf(G.gl) + 1 : islOf(G.gl || 1)); });
+click('pResume', resumeGame); click('pSettings', () => { settingsReturn = 'pause'; show('settings'); }); click('pRestart', () => { G.mode = 'paused'; startGame(G.gl); }); click('pLevels', () => openLevels()); click('pMenu', toMenu);
+click('oAgain', () => { startGame(G.overKind === 'next' ? Math.min(TOTAL, (G.gl || 1) + 1) : G.gl); }); click('oMenu', () => { openLevels(G.overKind === 'next' && lvOf(G.gl || 1) === LPI ? islOf(G.gl) + 1 : islOf(G.gl || 1)); });
 click('mFs', tryFullscreen); $('btnFs').addEventListener('click', tryFullscreen);
 $('btnPause').addEventListener('click', pauseGame); $('btnSet').addEventListener('pointerdown', e => e.stopPropagation()); $('btnSet').addEventListener('click', () => { if (G.mode !== 'play') return; pauseGame(); settingsReturn = 'game'; show('settings'); }); $('btnView').addEventListener('click', toggleView);
 H.auto.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S.autoFire = !S.autoFire; saveSettings(); applyHudSettings(); $('sAuto').checked = S.autoFire; feed(S.autoFire ? 'الإطلاق التلقائي: تشغيل' : 'الإطلاق التلقائي: إيقاف'); });
@@ -1367,4 +1275,4 @@ requestAnimationFrame(t => { lastT = t; requestAnimationFrame(loop); });
 // warm up shaders (avoid stutter on first shot/explosion)
 renderer.compile(scene, camera); renderer.compile(vm.scene, vm.cam);
 setTimeout(() => { $('loading').classList.add('hidden'); G.mode = 'menu'; show('menu'); updateDailyDot(); }, 150);
-G.api = { Shop, Daily, Cloud, offerPerks, startGame, startEndless, pauseGame, resumeGame, toMenu, fire, die, openLeaderboard, openDaily, openShop, applyAllSkins, renderResultCardCanvas, shareResultCard, P, enemies, world, settings: S, switchWeapon, startWave, get spawnQueue() { return spawnQueue; }, set intermission(v) { intermission = v; }, explode: G.explode };
+G.api = { Shop, Daily, Cloud, offerPerks, startGame, pauseGame, resumeGame, toMenu, fire, die, openLeaderboard, openDaily, openShop, applyAllSkins, renderResultCardCanvas, shareResultCard, P, enemies, world, settings: S, switchWeapon, startWave, get spawnQueue() { return spawnQueue; }, set intermission(v) { intermission = v; }, explode: G.explode };
